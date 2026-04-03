@@ -11,6 +11,7 @@ import {
   Title,
   Tooltip,
   Legend,
+  
   Filler
 } from 'chart.js'
 import { getDashboardStats, getDashboardCharts } from '../api/api'
@@ -38,10 +39,10 @@ const Dashboard = () => {
   })
   const [chartData, setChartData] = useState({
     servicesByStatus: [],
-    revenueData: [], // Renamed from monthlyRevenue to be generic
+    revenueData: [],
     serviceTypes: [],
   });
-  const [timeRange, setTimeRange] = useState('1w')
+  const [timeRange, setTimeRange] = useState('1m')
 const [loading, setLoading] = useState(true)
 const [error, setError] = useState(null)
 

@@ -18,10 +18,7 @@ router.get('/stats', async (req, res) => {
         });
     } catch (error) {
         console.error('Error fetching dashboard stats:', error);
-        res.status(500).json({
-            error: 'Failed to fetch dashboard statistics',
-            details: error.message
-        });
+        res.status(500).json({ error: 'Failed to fetch dashboard statistics' });
     }
 });
 
@@ -35,62 +32,42 @@ router.get('/charts', async (req, res) => {
             GROUP BY status`
         );
 
-// Chart 2: Revenue Trends (Stock Chart Ranges)
-        // Default to '1w' if no range is provided
-        const timeRange = req.query.range || '1w'; 
+        // Chart 2: Revenue Trends
+        // Supports both legacy ranges (1w, 1m, 1y) and new ranges (last_5d, last_30d, last_365d)
+        const timeRange = req.query.range || '1m';
         let revenueQuery;
 
-        switch (timeRange) {
-            case '1w':
-                // Last 7 Days (Daily Data)
-                revenueQuery = `
-                    SELECT 
-                        MAX(DATE_FORMAT(bill_date, '%d %b')) as label,
-                        MAX(DATE(bill_date)) as raw_date,
-                        SUM(total_amount) AS revenue
-                    FROM bills
-                    WHERE bill_date >= DATE_SUB(CURDATE(), INTERVAL 7 DAY)
-                    GROUP BY DATE(bill_date)
-                    ORDER BY DATE(bill_date)`;
-                break;
-
-            case '1m':
-                // Last 30 Days (Daily Data)
-                revenueQuery = `
-                    SELECT 
-                        MAX(DATE_FORMAT(bill_date, '%d %b')) as label,
-                        MAX(DATE(bill_date)) as raw_date,
-                        SUM(total_amount) AS revenue
-                    FROM bills
-                    WHERE bill_date >= DATE_SUB(CURDATE(), INTERVAL 1 MONTH)
-                    GROUP BY DATE(bill_date)
-                    ORDER BY DATE(bill_date)`;
-                break;
-
-            case '1y':
-                // Last 1 Year (Monthly Data)
-                revenueQuery = `
-                    SELECT 
-                        MAX(DATE_FORMAT(bill_date, '%b %Y')) as label,
-                        MAX(bill_date) as raw_date,
-                        SUM(total_amount) AS revenue
-                    FROM bills
-                    WHERE bill_date >= DATE_SUB(CURDATE(), INTERVAL 1 YEAR)
-                    GROUP BY YEAR(bill_date), MONTH(bill_date)
-                    ORDER BY YEAR(bill_date), MONTH(bill_date)`;
-                break;
-
-            default:
-                // Fallback to 1 Week if an invalid range is sent
-                revenueQuery = `
-                    SELECT 
-                        MAX(DATE_FORMAT(bill_date, '%d %b')) as label,
-                        MAX(DATE(bill_date)) as raw_date,
-                        SUM(total_amount) AS revenue
-                    FROM bills
-                    WHERE bill_date >= DATE_SUB(CURDATE(), INTERVAL 7 DAY)
-                    GROUP BY DATE(bill_date)
-                    ORDER BY DATE(bill_date)`;
+        if (timeRange === '1w' || timeRange === 'last_5d') {
+            revenueQuery = `
+                SELECT 
+                    MAX(DATE_FORMAT(bill_date, '%d %b')) AS label,
+                    MAX(DATE(bill_date)) AS raw_date,
+                    SUM(total_amount) AS revenue
+                FROM bills
+                WHERE bill_date >= DATE_SUB(CURDATE(), INTERVAL 5 DAY)
+                GROUP BY DATE(bill_date)
+                ORDER BY raw_date`;
+        } else if (timeRange === '1y' || timeRange === 'last_365d') {
+            revenueQuery = `
+                SELECT 
+                    MAX(DATE_FORMAT(bill_date, '%b %Y')) AS label,
+                    MAX(bill_date) AS raw_date,
+                    SUM(total_amount) AS revenue
+                FROM bills
+                WHERE bill_date >= DATE_SUB(CURDATE(), INTERVAL 1 YEAR)
+                GROUP BY YEAR(bill_date), MONTH(bill_date)
+                ORDER BY YEAR(bill_date), MONTH(bill_date)`;
+        } else {
+            // Default: 1 month / last_30d
+            revenueQuery = `
+                SELECT 
+                    MAX(DATE_FORMAT(bill_date, '%d %b')) AS label,
+                    MAX(DATE(bill_date)) AS raw_date,
+                    SUM(total_amount) AS revenue
+                FROM bills
+                WHERE bill_date >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)
+                GROUP BY DATE(bill_date)
+                ORDER BY raw_date`;
         }
 
         const [revenueData] = await pool.execute(revenueQuery);
@@ -109,12 +86,12 @@ router.get('/charts', async (req, res) => {
             status: item.status,
             count: Number(item.count) || 0
         }));
-
+        
         const formattedRevenueData = (revenueData || []).map(item => ({
-            ...item,
+            label: item.label,
             revenue: parseFloat(item.revenue) || 0
         }));
-
+        
         const formattedServiceTypes = (serviceTypesData || []).map(item => ({
             service_type: item.service_type,
             total: Number(item.total) || 0
@@ -126,9 +103,8 @@ router.get('/charts', async (req, res) => {
             serviceTypes: formattedServiceTypes
         });
     } catch (error) {
-        console.error('Error fetching chart data:', error.message);
-        console.error('Full error:', error);
-        res.status(500).json({ error: 'Failed to fetch chart data', details: error.message });
+        console.error('Error fetching chart data:', error);
+        res.status(500).json({ error: 'Failed to fetch chart data' });
     }
 });
 
